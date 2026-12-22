@@ -33,6 +33,10 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 .brand .kick{font-size:11px;letter-spacing:.08em;color:var(--mute);text-transform:uppercase;margin-top:3px}
 .hr{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:20px;background:var(--posbg);color:var(--pos);white-space:nowrap}
+.cmp-b{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft);display:flex;flex-direction:column;gap:8px}
+.cmp-b .cpr{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:6px;align-items:center}.cmp-b input[type=text],.cmp-b input[type=number]{min-height:34px;font-size:14px;padding:4px 8px;width:100%}
+.cmp-b .bx{display:flex;gap:8px;flex-wrap:wrap}.cmp-b .bx .btn{min-height:34px;font-size:13px}.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:10px;background:#e0ecff;color:#1d4ed8;margin-left:6px;vertical-align:1px}
+.deb{display:flex;flex-direction:column;gap:10px}.deb .dc{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}.deb .dc .dt{font-weight:700}.deb .dc .dl{font-size:13.5px;margin-top:4px}.deb .dc .dp{font-size:13.5px;margin-top:6px;line-height:1.7}
 .pill.bad{background:var(--negbg);color:var(--neg)}.pill.mute{background:var(--soft);color:var(--mute)}
 .tabs{display:flex;gap:2px;overflow-x:auto;padding:8px 0 0;scrollbar-width:none}
 .tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;font-weight:600;color:var(--mute);white-space:nowrap;padding:8px 12px;min-height:40px}
@@ -216,6 +220,7 @@ h3.cath{display:flex;justify-content:space-between;font-size:13px;color:var(--in
 
 <!-- MOVIMIENTOS -->
 <section id="t-movs" hidden>
+  <div class="card" id="deb" hidden style="margin-bottom:14px"></div>
   <div class="card">
   <div class="ch"><h2>Revisar movimientos</h2></div>
   <div class="sub">Todos los movimientos del período, ordenados como un estado de cuenta. Marca cada uno cuando lo revises. Si algo está mal clasificado, cámbialo aquí.</div>
@@ -309,15 +314,19 @@ const tipoL=t=>(TIPOS.find(x=>x[0]===t)||[,t])[1];
 let DAYS=[],M=[],CFG={},SAL={},DEU=null,DEDIT='',mes='',tab='panel',db=null,EDIT='',BUDED=false;
 const OPEN=new Set(['ing']);
 function flash(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(flash.t);flash.t=setTimeout(()=>m.style.display='none',2600)}
+const recOf=r=>((r.comp&&r.comp.deben)||[]).reduce((s,d)=>s+(+d.p||0),0);
+const mineOf=r=>{if(r.t!=='gasto'||r.s!=='out'||!r.comp)return r.m;return r.comp.cerrada?Math.max(0,r.m-recOf(r)):Math.min(r.m,Math.max(0,+r.comp.mio||0))};
+const faltaOf=r=>{if(!r.comp||r.comp.cerrada)return 0;const d=r.comp.deben||[];const porD=d.reduce((s,x)=>s+Math.max(0,(+x.m||0)-(+x.p||0)),0);const sinD=Math.max(0,r.m-mineOf(r)-d.reduce((s,x)=>s+Math.max(+x.m||0,+x.p||0),0));return porD+sinD};
+let MOREOPEN='',COMPED='';
 function calc(rs){
   const g={},ap={};let ing=0;
-  for(const r of rs){const v=r.s==='out'?r.m:-r.m;
+  let compO=0;for(const r of rs){if(r.de&&r.t==='pasante')continue;if(r.comp&&r.t==='gasto'&&r.s==='out')compO+=r.m-mineOf(r);const v=r.s==='out'?mineOf(r):-r.m;
     if(r.t==='ingreso')ing-=v;else if(r.t==='gasto')g[r.c]=(g[r.c]||0)+v;else if(r.t==='pasante')ap[r.c]=(ap[r.c]||0)-v;}
   const diaB=Object.entries(g).filter(([k])=>!FIJO.includes(k)).reduce((s,[,v])=>s+v,0);
   const reemb=Math.max(0,ap['Reembolsos']||0),diaN=Math.max(0,diaB-reemb);
   const net={},sinUsar={};let fijoN=0,fijoB=0;
   for(const c of FIJO){const n=(g[c]||0)-(ap[c]||0);fijoB+=g[c]||0;net[c]=Math.max(0,n);if(n<0)sinUsar[c]=-n;fijoN+=net[c]}
-  return{g,ap,ing,diaB,reemb,diaN,fijoB,fijoN,net,sinUsar,gasto:diaN+fijoN,bal:ing-diaN-fijoN}
+  return{compO,g,ap,ing,diaB,reemb,diaN,fijoB,fijoN,net,sinUsar,gasto:diaN+fijoN,bal:ing-diaN-fijoN}
 }
 const nextM=m=>{let[y,mo]=m.split('-').map(Number);mo++;if(mo>12){mo=1;y++}return y+'-'+pad(mo)};
 const prevM=m=>{let[y,mo]=m.split('-').map(Number);mo--;if(mo<1){mo=12;y--}return y+'-'+pad(mo)};
@@ -340,7 +349,7 @@ function render(){
   $('mes').innerHTML=ms.slice().reverse().map(m=>`<option value="${m}"${m===mes?' selected':''}>${cap(MES[+m.slice(5)-1])} ${m.slice(0,4)}${modo==='pres'?' · '+rango(m):''}</option>`).join('');
   $('upd').textContent=CFG.actualizado?'Actualizado '+CFG.actualizado.replace(/ 2026|, \d{4}/,''):'Sin actualización';$('upd').className='pill'+(CFG.actualizado?'':' mute');
   const rs=M.filter(r=>inMes(r,mes)),c=calc(rs);
-  panel(rs,c);revisar(rs,c);cuentas();deudas(rs,c);draw();
+  panel(rs,c);meDeben();revisar(rs,c);cuentas();deudas(rs,c);draw();
 }
 /* ---------- saldos ---------- */
 const CUENTAS=[['Banco de Chile','Cuenta corriente'],['Copec Pay','Tu mesada'],['Mercado Pago','Saldo'],['Santander','Cuenta'],['Visa Banco de Chile','Deuda de la tarjeta, en pesos'],['Visa Banco de Chile internacional','Deuda en dólares, convertida a pesos'],['CMR Falabella','Deuda de la tarjeta'],['Línea de crédito Banco de Chile','Deuda']];
@@ -383,7 +392,7 @@ function panel(rs,c){
   const su=Object.entries(c.sinUsar);
   let ojo='';if(cur&&pc.fijoN>c.fijoN){ojo=`<div class="ojo full" style="grid-column:1/-1"><b>Ojo:</b> todavía pueden faltar cuentas fijas o aportes. En ${pnm} tu parte fue ${clp(pc.fijoN)}; si se repite, te quedarían cerca de <b>${clp(c.bal-(pc.fijoN-c.fijoN))}</b>.</div>`}
   $('b-eq').innerHTML=`<span>Ganaste</span><span class="n">${clp(c.ing)}</span>
-   <span>Tus cosas del día a día</span><span class="n">−${clp(c.diaN)}</span><span class="s">Pagaste ${clp(c.diaB)}${c.reemb?` y tus amigos te devolvieron ${clp(c.reemb)}`:''}.</span>
+   <span>Tus cosas del día a día</span><span class="n">−${clp(c.diaN)}</span><span class="s">Pagaste ${clp(c.diaB)}${c.reemb?` y tus amigos te devolvieron ${clp(c.reemb)}`:''}.${c.compO?` En cuentas compartidas contamos solo lo tuyo (no suman ${clp(c.compO)} que pusiste por otros).`:''}</span>
    <span>Cuentas fijas, tu parte</span><span class="n">−${clp(c.fijoN)}</span><span class="s">${c.fijoB?`Pagaste ${clp(c.fijoB)} y los demás pusieron ${clp(c.fijoB-c.fijoN)}.`:'Todavía no hay cuentas fijas pagadas.'}</span>
    <span class="l">Te queda</span><span class="n l ${c.bal<0?'neg':''}">${clp(c.bal)}</span>${ojo}`
    +(su.length?`<span class="s" style="margin-top:6px">Además tienes ${su.map(([k,v])=>kclp(v)+' que te pasaron para '+esc(k==='Créditos PAC y CAE'?'los créditos PAC y CAE':k.toLowerCase())).join(' y ')}, que todavía no se cobra. No es plata tuya.</span>`:'');
@@ -454,19 +463,54 @@ function budget(rs,c,days,d,cur){const T=tope(),B=budOf(),named=B.map(([k])=>k).
 const opts=(list,sel)=>list.map(o=>`<option${o===sel?' selected':''}>${esc(o)}</option>`).join('');
 const selT=r=>`<select class="et" aria-label="Tipo">${TIPOS.map(([v,l])=>`<option value="${v}"${v===r.t?' selected':''}>${l}</option>`).join('')}</select>`;
 const selC=r=>`<select class="ec" aria-label="Categoría">${opts(ALLC.includes(r.c)?ALLC:[r.c,...ALLC],r.c)}</select>`;
+/* ---------- CUENTAS COMPARTIDAS ---------- */
+const abiertas=()=>M.filter(r=>r.comp&&!r.comp.cerrada).sort((a,b)=>a.f.localeCompare(b.f));
+function compRow(d){return`<div class="cpr"><input type="text" class="cpn" placeholder="Nombre" value="${esc(d.n||'')}" aria-label="Nombre"><input type="number" class="cpm" min="0" step="1" placeholder="Debe" value="${d.m||''}" inputmode="numeric" aria-label="Monto que debe"><label class="sub" style="white-space:nowrap"><input type="checkbox" class="cpo"${(+d.p||0)>0?' checked':''} data-p="${+d.p||0}" data-mov="${esc(d.mov||'')}"${d.auto?' data-auto="1"':''}> pagó</label></div>`}
+function compBlock(r){
+  if(r.t==='gasto'&&r.s==='out'){
+    if(!r.comp&&COMPED!==r.id)return`<div><button type="button" class="btn cp-start" style="min-height:34px;font-size:13px">Es una cuenta compartida</button></div>`;
+    const c=r.comp||{mio:'',deben:[]},rec=recOf(r);
+    return`<form class="cmp-b cp-f"><div><b>Cuenta compartida</b> <span class="sub">· pagaste ${clp(r.m)}</span></div>
+     <label class="sub">Lo tuyo (lo que consumiste)<input type="number" class="cp-mio" min="0" step="1" value="${c.mio===''?'':c.mio}" required inputmode="numeric" style="margin-top:4px"></label>
+     <div class="sub">Quién te debe (opcional)</div><div class="cp-rows">${(c.deben||[]).map(compRow).join('')}</div>
+     <div class="bx"><button type="button" class="btn cp-add">+ Persona</button></div>
+     ${r.comp&&(c.deben||[]).length&&!c.cerrada&&Math.abs((c.deben||[]).reduce((s,x)=>s+(+x.m||0),0)-(r.m-mineOf(r)))>500?`<div class="sub" style="color:var(--neg)">Ojo: anotaste que te deben ${clp((c.deben||[]).reduce((s,x)=>s+(+x.m||0),0))}, pero lo que pusiste por otros es ${clp(r.m-mineOf(r))}.</div>`:''}
+     ${r.comp?`<div class="sub">Te han pagado ${clp(rec)}${c.cerrada?'':` y faltan ${clp(faltaOf(r))}`}.${c.cerrada?` Cuenta cerrada: lo tuyo quedó en ${clp(mineOf(r))}.`:''}</div>`:''}
+     <div class="bx"><button class="btn pri">Guardar</button>${r.comp?`<button type="button" class="btn cp-close">${c.cerrada?'Reabrir':'Cerrar cuenta'}</button><button type="button" class="btn cp-del">No es compartida</button>`:`<button type="button" class="btn cp-can">Cancelar</button>`}</div>
+     ${r.comp&&!c.cerrada?'<div class="sub">Cierra la cuenta cuando ya no esperes más pagos: la diferencia (propina, redondeo o alguien que no pagó) se suma a lo tuyo.</div>':''}</form>`}
+  if(r.s==='in'&&r.t!=='interno'){
+    if(r.de){const g=M.find(x=>x.id===r.de);return`<div class="sub">Pago de la cuenta compartida: ${g?esc(ddmm(g.f)+' '+g.d):'(no encontrada)'} <button type="button" class="link cp-unlink">Quitar</button></div>`}
+    const ab=abiertas();if(!ab.length)return'';
+    return`<label class="sub">¿Es pago de una cuenta compartida?<select class="cp-link" aria-label="Cuenta compartida"><option value="">No</option>${ab.map(g=>`<option value="${esc(g.id)}">${esc(ddmm(g.f)+' '+g.d)} · faltan ${kclp(faltaOf(g))}</option>`).join('')}</select></label>`}
+  return''}
+function readComp(f,old){const rows=[...f.querySelectorAll('.cpr')].map(x=>{const n=x.querySelector('.cpn').value.trim(),m=Math.round(+x.querySelector('.cpm').value||0),o=x.querySelector('.cpo'),p0=+o.dataset.p||0,mov=o.dataset.mov;
+    const d={n,m,p:o.checked?(p0||m):0};if(o.checked&&mov)d.mov=mov;if(o.dataset.auto)d.auto=true;return d}).filter(d=>d.n||d.m);
+  return{mio:Math.round(+f.querySelector('.cp-mio').value||0),deben:rows,cerrada:!!(old&&old.cerrada)}}
+async function linkPago(tr,gid){const g=M.find(x=>x.id===gid);if(!g||!g.comp)return;const deben=(g.comp.deben||[]).map(d=>({...d}));
+  const words=tr.d.toLowerCase().split(/[^a-záéíóúñü]+/).filter(w=>w.length>2);
+  let d=deben.find(x=>!(+x.p)&&x.n&&words.some(w=>x.n.toLowerCase().includes(w)))||deben.find(x=>!(+x.p)&&+x.m===tr.m);
+  if(d){d.p=tr.m;d.mov=tr.id}else deben.push({n:tr.d.replace(/^(Traspaso|Transferencia) de /i,''),m:tr.m,p:tr.m,mov:tr.id,auto:true});
+  await save(gid,{comp:{...g.comp,deben}});await save(tr.id,{de:gid,t:'pasante',c:'Reembolsos'})}
+async function unlinkPago(tr){const g=M.find(x=>x.id===tr.de);if(g&&g.comp){const deben=(g.comp.deben||[]).filter(d=>!(d.mov===tr.id&&d.auto)).map(d=>d.mov===tr.id?{n:d.n,m:d.m,p:0}:d);await save(g.id,{comp:{...g.comp,deben}})}
+  await save(tr.id,{de:null})}
+function meDeben(){const ab=abiertas(),tot=ab.reduce((s,r)=>s+faltaOf(r),0);
+  if(!ab.length){$('deb').innerHTML='';$('deb').hidden=true;return}$('deb').hidden=false;
+  const hoy=ymd(new Date()),dias=f=>Math.round((new Date(hoy)-new Date(f))/864e5);
+  $('deb').innerHTML=`<div class="ch"><h2>Me deben</h2><span class="pill bad">${clp(tot)}</span></div><div class="sub" style="margin-bottom:10px">Cuentas compartidas que pagaste tú. Solo tu parte cuenta para tu límite.</div><div class="deb">${ab.map(r=>{const d=r.comp.deben||[];
+    return`<div class="dc"><div class="dt">${esc(r.d)}, ${ddmm(r.f)} <span class="sub">· hace ${dias(r.f)} días</span></div><div class="dl">Pagaste ${clp(r.m)}, lo tuyo fue ${clp(mineOf(r))}</div><div class="dl">Te han pagado ${clp(recOf(r))} y faltan <b>${clp(faltaOf(r))}</b></div>${d.length?`<div class="dp">${d.map(x=>`${(+x.p)>=(+x.m)&&(+x.p)>0?'✅':(+x.p)>0?'🟡':'⏳'} ${esc(x.n||'Sin nombre')} ${clp((+x.p)>0?+x.p:+x.m)}`).join(' · ')}</div>`:''}<div style="margin-top:6px"><button type="button" class="link cp-go" data-id="${esc(r.id)}">Ver o editar</button></div></div>`}).join('')}</div>`}
 /* ---------- MOVIMIENTOS ---------- */
 function revisar(rs,c){
   const q=$('v-q').value.toLowerCase(),pend=$('v-pend').checked;
   const vis=r=>(!q||(r.d+' '+r.c+' '+r.cta+' '+(r.nota||'')).toLowerCase().includes(q))&&(!pend||!r.ok);
-  const sum=a=>a.reduce((s,r)=>s+(r.s==='out'?r.m:-r.m),0);
+  const sum=a=>a.reduce((s,r)=>s+(r.s==='out'?mineOf(r):-r.m),0);
   const srcL=r=>r.src==='correo'?'correo':r.src==='manual'?'a mano':'cartola';
   const tbl=a=>`<div class="mlist">${a.sort((x,y)=>x.f.localeCompare(y.f)||y.m-x.m).map(r=>`<div class="it${r.ok?' ok':''}" data-id="${esc(r.id)}">
    <label class="chk" title="Marcar como revisado"><input type="checkbox" class="rk" aria-label="Revisado: ${esc(r.d)}"${r.ok?' checked':''}></label>
    <div class="fe"><b>${+r.f.slice(8)}</b><span>${MA[+r.f.slice(5,7)-1]}</span></div>
-   <div class="de"><div class="dn">${esc(r.d)}</div><div class="dm">${esc(r.cta)}${r.nota?` · <span title="${esc(r.nota)}">${esc(r.nota)}</span>`:''}</div></div>
+   <div class="de"><div class="dn">${esc(r.d)}${r.comp?`<span class="tag">${r.comp.cerrada?'Compartida':'Compartida · faltan '+kclp(faltaOf(r))}</span>`:''}${r.de?'<span class="tag">Pago de cuenta compartida</span>':''}</div><div class="dm">${esc(r.cta)}${r.nota?` · <span title="${esc(r.nota)}">${esc(r.nota)}</span>`:''}</div></div>
    <div class="mo ${r.s==='in'?'pos':''}">${r.s==='in'?'+':'−'}${clp(r.m)}</div>
    <div class="ctl">${selT(r)}${selC(r)}</div>
-   <details class="more"><summary aria-label="Más opciones">Más</summary><div class="mb">
+   <details class="more"${MOREOPEN===r.id?' open':''}><summary aria-label="Más opciones">Más</summary><div class="mb">${compBlock(r)}
      ${r.nota?`<div><span class="sub">Nota:</span> ${esc(r.nota)}</div>`:''}
      <div class="sub">Viene de: ${srcL(r)}</div>
      ${r.t!=='interno'?`<label class="sub">Cuenta para el mes de <select class="pm" aria-label="Mes al que corresponde">${[prevM(periodOf(r.f)),periodOf(r.f),nextM(periodOf(r.f))].map(m=>`<option value="${m}"${m===pmOf(r)?' selected':''}>${MES[+m.slice(5)-1]}</option>`).join('')}</select></label>`:''}
@@ -486,7 +530,7 @@ function revisar(rs,c){
   $('v-p').textContent=`Revisaste ${ok} de ${all.length} movimientos de ${MES[+mes.slice(5)-1]} (los traspasos entre tus cuentas no hace falta revisarlos).`;$('v-b').style.width=(all.length?ok/all.length*100:0)+'%';
 }
 async function save(id,data){
-  const i=M.findIndex(r=>r.id===id);if(i<0)return;const old={...M[i]};M[i]={...M[i],...data};render();
+  const i=M.findIndex(r=>r.id===id);if(i<0)return;const old={...M[i]};M[i]={...M[i],...data};for(const k in data)if(data[k]===null)delete M[i][k];render();
   if(!db){flash('Sin conexión: el cambio no quedó guardado');return}
   try{await db.doc('movs/'+id).update(('t' in data||'c' in data)?{...data,editado:true}:data);flash('Guardado')}catch(e){M[i]=old;render();flash('No se pudo guardar')}
 }
@@ -643,7 +687,18 @@ $('modo').value=modo;$('modo').addEventListener('change',e=>{modo=e.target.value
 function onRowChange(e){const tr=e.target.closest('[data-id]');if(!tr)return;const id=tr.dataset.id,k=e.target.classList;
   if(k.contains('rk'))save(id,{ok:e.target.checked});if(k.contains('rr'))save(id,{rec:e.target.checked});
   if(k.contains('et'))save(id,{t:e.target.value});if(k.contains('ec'))save(id,{c:e.target.value});if(k.contains('pm')){const r=M.find(x=>x.id===id);save(id,{pm:e.target.value===periodOf(r.f)?null:e.target.value})}}
-$('v-list').addEventListener('change',onRowChange);
+$('v-list').addEventListener('change',e=>{if(e.target.closest('.cp-f'))return;if(e.target.classList.contains('cp-link')){const id=e.target.closest('[data-id]').dataset.id,tr=M.find(x=>x.id===id);if(e.target.value&&tr){MOREOPEN=id;linkPago(tr,e.target.value)}return}onRowChange(e)});
+$('v-list').addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('more')){const id=d.closest('[data-id]').dataset.id;if(d.open)MOREOPEN=id;else if(MOREOPEN===id)MOREOPEN=''}},true);
+$('v-list').addEventListener('submit',e=>{const f=e.target;if(!f.classList.contains('cp-f'))return;e.preventDefault();const id=f.closest('[data-id]').dataset.id,r=M.find(x=>x.id===id);const c=readComp(f,r.comp);
+  if(c.mio>r.m){flash('Lo tuyo no puede ser más que lo que pagaste');return}COMPED='';MOREOPEN=id;save(id,{comp:c})});
+$('v-list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const it=b.closest('[data-id]');if(!it)return;const id=it.dataset.id,r=M.find(x=>x.id===id);
+  if(b.classList.contains('cp-start')){COMPED=id;MOREOPEN=id;render()}
+  else if(b.classList.contains('cp-can')){COMPED='';render()}
+  else if(b.classList.contains('cp-add')){b.closest('.cp-f').querySelector('.cp-rows').insertAdjacentHTML('beforeend',compRow({}))}
+  else if(b.classList.contains('cp-close')){const f=b.closest('.cp-f'),c=readComp(f,r.comp);c.cerrada=!r.comp.cerrada;MOREOPEN=id;save(id,{comp:c})}
+  else if(b.classList.contains('cp-del')){if((r.comp.deben||[]).some(d=>d.mov)){flash('Primero quita los pagos asociados');return}MOREOPEN=id;save(id,{comp:null})}
+  else if(b.classList.contains('cp-unlink')){MOREOPEN=id;unlinkPago(r)}});
+$('deb').addEventListener('click',e=>{const b=e.target.closest('.cp-go');if(!b)return;const r=M.find(x=>x.id===b.dataset.id);if(!r)return;MOREOPEN=r.id;$('v-q').value=r.d;const pm=pmOf(r);if(pm!==mes){mes=pm}OPEN.add('dia');OPEN.add('fij');render();const el=document.querySelector(`#v-list [data-id="${CSS.escape(r.id)}"]`);if(el)el.scrollIntoView({block:'center'})});
 $('v-list').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k){d.open?OPEN.add(d.dataset.k):OPEN.delete(d.dataset.k)}},true);
 $('v-list').addEventListener('click',async e=>{if(!e.target.classList.contains('del'))return;const b=e.target,id=b.closest('[data-id]').dataset.id;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='¿Seguro?';return}
@@ -695,7 +750,7 @@ function mfDesc(o){const [col,id]=o.path.split('/'),d=o.data||{};
     if(o.op==='set')return `Nuevo: ${d.f} · ${d.cta} · ${d.d} · ${clp(d.m)} · ${d.c||''}`;
     if(o.op==='delete')return `Borrar: ${r.f||''} · ${r.d||id} · ${r.m?clp(r.m):''}`;
     const L={t:'tipo',c:'categoría',ok:'revisado',rec:'cuenta fija',pm:'mes',d:'glosa',m:'monto',f:'fecha',cta:'cuenta',nota:'nota'};
-    return `Cambio en ${r.f||''} · ${r.d||id}: `+Object.entries(d).filter(([k])=>k!=='editado').map(([k,v])=>(L[k]||k)+' → '+(v===true?'sí':v===false?'no':v==null?'automático':v)).join(', ')}
+    return `Cambio en ${r.f||''} · ${r.d||id}: `+Object.entries(d).filter(([k])=>k!=='editado').map(([k,v])=>k==='comp'?(v?'cuenta compartida (lo tuyo '+clp(v.mio)+(v.deben&&v.deben.length?', '+v.deben.map(x=>(x.n||'?')+' '+clp(x.m||x.p)+((+x.p)>0?' pagó':'')).join(', '):'')+(v.cerrada?', cerrada':'')+')':'ya no es compartida'):k==='de'?(v?'es pago de cuenta compartida':'ya no es pago de cuenta compartida'):(L[k]||k)+' → '+(v===true?'sí':v===false?'no':v==null?'automático':v)).join(', ')}
   return({'cfg/saldos':'Saldos de las cuentas','cfg/deudas':'Datos de los créditos','cfg/main':'Presupuestos'})[o.path]||o.path}
 function mfSend(){if(!BASE||!BASE.mail){flash('Todavía no cargan tus datos');return}
   const pend=OPS.filter(o=>!o.sent),use=pend.length?pend:OPS;
