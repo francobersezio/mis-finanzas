@@ -144,7 +144,7 @@ h3.cath{display:flex;justify-content:space-between;font-size:13px;color:var(--in
  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}.stack td.n{text-align:start}
  .rows .r{grid-template-columns:minmax(0,8em) minmax(0,1fr) 6.5em}.brand h1{font-size:21px}
  header{position:static}.hbar{padding-top:10px}.hr{width:100%}.hr .sel{flex:1 1 auto}}
-#mfbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 12px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:14px;line-height:1.35;z-index:8}.mfadd>summary{font-weight:600;font-size:15px;padding:10px 0;cursor:pointer}#mfbar[hidden]{display:none}#mfbar button{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:9px 16px;font:inherit;font-weight:600;flex:none}#mfbar button.sec{background:var(--soft);color:var(--ink);border:1px solid var(--line)}body{padding-bottom:96px}#msg{bottom:96px}
+#mfbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 12px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:14px;line-height:1.35;z-index:8}.mfadd>summary{font-weight:600;font-size:15px;padding:10px 0;cursor:pointer}#mfbar[hidden]{display:none}#mfbar button{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:9px 16px;font:inherit;font-weight:600;flex:none}#mfbar button.sec{background:var(--soft);color:var(--ink);border:1px solid var(--line)}body{padding-bottom:96px}#msg{bottom:96px}#mfgh{border:0;cursor:pointer;margin-left:6px}#mfghd{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}.mfgh-c{background:var(--card);color:var(--ink);border-radius:16px;padding:18px;max-width:440px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}#mfghd input{min-height:40px;font-size:15px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -738,10 +738,13 @@ function mfApply(){if(!BASE)return;
       else{const r=movs.get(id);if(r){const n={...r,...o.data};for(const k in o.data)if(o.data[k]===null)delete n[k];movs.set(id,n)}}}
     else if(docs[o.path]){const d=docs[o.path];if(o.op==='set'){for(const k in d)delete d[k];Object.assign(d,o.data)}else if(o.op==='update')Object.assign(d,o.data)}}
   M=[...movs.values()].filter(r=>r.f&&r.m>0);CFG=main;SAL=sal.cuentas||{};DEU=deu.creditos||[];mfBar();render()}
-function mfOp(op,path,data){OPS.push({id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),op,path,data:deep(data),at:new Date().toISOString()});saveOps();setTimeout(mfApply,0)}
+function mfOp(op,path,data){OPS.push({id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),op,path,data:deep(data),at:new Date().toISOString()});saveOps();setTimeout(mfApply,0);mfSoon()}
 db={doc:p=>({set:async d=>mfOp('set',p,d),update:async d=>mfOp('update',p,d),delete:async()=>mfOp('delete',p)})};
 const mfb=document.createElement('div');mfb.id='mfbar';mfb.hidden=true;document.body.appendChild(mfb);
-function mfBar(){const ns=OPS.filter(o=>!o.sent).length,s=OPS.length-ns;if(!OPS.length){mfb.hidden=true;return}mfb.hidden=false;
+function mfBar(){mfGhBtn();const ns=OPS.filter(o=>!o.sent).length,s=OPS.length-ns,gh=mfTok();if(!OPS.length){mfb.hidden=true;return}mfb.hidden=false;
+  if(gh){mfb.innerHTML=ns?(MFUP?`<span><b>Guardando ${ns===1?'1 cambio':ns+' cambios'}…</b></span>`:`<span><b>${ns===1?'1 cambio':ns+' cambios'} sin guardar.</b> ${MFERR||'Se guardan solos en unos segundos.'}</span><button id="mfretry">Guardar</button><button id="mfsend" class="sec">Correo</button>`)
+    :`<span>✓ ${s===1?'1 cambio guardado':s+' cambios guardados'}. Se cargan en la próxima revisión (7:00 o 19:00).</span>`;
+    const r=$('mfretry');if(r)r.onclick=()=>mfPush(true);const m=$('mfsend');if(m)m.onclick=mfSend;return}
   mfb.innerHTML=ns?`<span><b>${ns===1?'1 cambio':ns+' cambios'} por enviar.</b> Se mandan por correo y se cargan en la próxima revisión.</span><button id="mfsend">Enviar</button>`
     :`<span>${s===1?'1 cambio enviado':s+' cambios enviados'}. Se cargan en la próxima revisión.</span><button id="mfsend" class="sec">Reenviar</button>`;
   $('mfsend').onclick=mfSend}
@@ -758,6 +761,43 @@ function mfSend(){if(!BASE||!BASE.mail){flash('Todavía no cargan tus datos');re
   const body='Cambios hechos en Mis Finanzas desde el celular. Envía este correo tal cual: Claude lo carga en la próxima revisión.\n\n'+use.map(o=>'- '+mfDesc(o)).join('\n')+'\n\nMF-OPS:'+pay+':FIN';
   location.href='mailto:'+BASE.mail+'?subject='+encodeURIComponent('Mis Finanzas: cambios desde el celular')+'&body='+encodeURIComponent(body);
   for(const o of use)o.sent=true;saveOps();mfBar()}
+/* ---------- guardado automático en GitHub (cifrado) ---------- */
+const MFGH='mf_gh',MFREPO=location.hostname.split('.')[0]+'/'+(location.pathname.split('/')[1]||'');let MFUP=false,MFERR='',MFT=null;
+const mfTok=()=>{try{return localStorage.getItem(MFGH)||''}catch(e){return''}};
+const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
+function mfSoon(){clearTimeout(MFT);if(mfTok())MFT=setTimeout(()=>mfPush(false),2500)}
+async function mfGh(path,opt){const r=await fetch('https://api.github.com/repos/'+MFREPO+path,{...opt,headers:{'Authorization':'Bearer '+mfTok(),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt&&opt.body?{'Content-Type':'application/json'}:{})}});return r}
+async function mfPush(manual){const gh=mfTok(),ks=mfKeyStr();if(!gh||!BASE||!ks||MFUP)return;const pend=OPS.filter(o=>!o.sent);if(!pend.length)return;
+  if(!navigator.onLine){MFERR='Sin internet: se guardan cuando vuelva la conexión.';mfBar();return}
+  MFUP=true;MFERR='';mfBar();
+  try{const key=await crypto.subtle.importKey('raw',ub64(ks),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify({tok:BASE.tok,ops:pend})));
+    const file=JSON.stringify({v:1,iv:b64(iv),ct:b64(ct)});
+    const name='cambios/'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+Math.random().toString(36).slice(2,8)+'.json';
+    const r=await mfGh('/contents/'+name,{method:'PUT',body:JSON.stringify({message:'Cambios desde el celular',content:btoa(file)})});
+    if(r.status===201||r.status===200){for(const o of pend){o.sent=true;o.up=true}saveOps();if(manual)flash('Guardado')}
+    else MFERR=r.status===401?'El permiso de GitHub no sirve o venció: revísalo en "Guardado automático".':r.status===403||r.status===404?'El permiso de GitHub no tiene acceso a esta página: revísalo en "Guardado automático".':'No se pudo guardar ('+r.status+'). Prueba de nuevo o mándalos por correo.'}
+  catch(e){MFERR='No se pudo guardar (sin conexión). Prueba de nuevo o mándalos por correo.'}
+  MFUP=false;mfBar()}
+window.addEventListener('online',()=>mfPush(false));
+function mfGhBtn(){let b=document.getElementById('mfgh');if(!b){b=document.createElement('button');b.id='mfgh';b.type='button';b.onclick=mfGhOpen;const u=$('upd');if(u&&u.parentNode)u.parentNode.insertBefore(b,u.nextSibling);else return}
+  const on=!!mfTok();b.className='pill'+(on?'':' mute');b.textContent=on?'Guardado automático ✓':'Guardado automático: no'}
+function mfGhOpen(){let d=document.getElementById('mfghd');if(d){d.remove();return}d=document.createElement('div');d.id='mfghd';const on=!!mfTok();
+  d.innerHTML=`<div class="mfgh-c"><h2 style="font-size:17px;margin:0 0 6px">Guardado automático</h2>
+   <p class="sub" style="margin:0 0 10px">Tus cambios se guardan solos, cifrados, y se cargan en la próxima revisión. Para eso la página necesita un permiso de GitHub que solo sirve para esta página. Queda guardado únicamente en este celular.</p>
+   ${on?'<p style="margin:0 0 10px"><b>✓ Activado en este celular.</b></p>':''}
+   <label class="sub">Pega aquí el permiso (empieza con github_pat_)<input id="mfghi" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" style="width:100%;margin-top:4px"></label>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="mfghs">Guardar y probar</button>${on?'<button class="btn" id="mfghx">Quitar de este celular</button>':''}<button class="btn" id="mfghc">Cerrar</button></div>
+   <p class="sub" id="mfghm" style="margin:10px 0 0"></p></div>`;
+  document.body.appendChild(d);const m=t=>{d.querySelector('#mfghm').textContent=t};
+  d.querySelector('#mfghc').onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()};
+  const x=d.querySelector('#mfghx');if(x)x.onclick=()=>{try{localStorage.removeItem(MFGH)}catch(e){}d.remove();mfBar();flash('Permiso quitado de este celular')};
+  d.querySelector('#mfghs').onclick=async()=>{const v=d.querySelector('#mfghi').value.trim();if(!/^(github_pat_|ghp_)/.test(v)){m('Eso no parece un permiso de GitHub: debe empezar con github_pat_');return}
+    m('Probando…');const old=mfTok();try{localStorage.setItem(MFGH,v)}catch(e){}
+    try{const r=await mfGh('',{});const j=r.ok?await r.json():null;
+      if(r.ok&&j&&j.permissions&&j.permissions.push){m('¡Listo! Funciona.');mfBar();mfPush(true);setTimeout(()=>d.remove(),1200)}
+      else{try{old?localStorage.setItem(MFGH,old):localStorage.removeItem(MFGH)}catch(e){}m(r.status===401?'GitHub no reconoce ese permiso. Cópialo de nuevo.':r.ok?'El permiso no deja escribir: en "Contents" tiene que decir "Read and write".':'El permiso no tiene acceso a la página: en "Repository access" elige solo "mis-finanzas".')}}
+    catch(e){try{old?localStorage.setItem(MFGH,old):localStorage.removeItem(MFGH)}catch(e2){}m('No pude conectarme a GitHub. Revisa tu internet.')}}}
 async function mfOpen(j,ks){const key=await crypto.subtle.importKey('raw',ub64(ks),'AES-GCM',false,['decrypt']);
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(j.iv)},key,ub64(j.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function mfLoad(){const ks=mfKeyStr();
@@ -767,7 +807,7 @@ async function mfLoad(){const ks=mfKeyStr();
   if(!j){$('upd').textContent='Sin conexión';return}
   try{BASE=await mfOpen(j,ks)}catch(e){$('upd').textContent='Tu link no abre estos datos';return}
   const done=new Set(BASE.aplicados||[]),n=OPS.length;OPS=OPS.filter(o=>!done.has(o.id));if(OPS.length!==n)saveOps();
-  mfApply()}
+  mfApply();mfPush(false)}
 mfLoad();document.addEventListener('visibilitychange',()=>{if(!document.hidden)mfLoad()});
 
 }
