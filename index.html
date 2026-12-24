@@ -407,14 +407,14 @@ function panel(rs,c){
   /* distribución */
   const items=[];for(const k of FIJO)if(c.net[k]>0)items.push([k+(c.ap[k]?' (tu parte)':''),c.net[k]]);
   for(const [k,v] of Object.entries(c.g))if(!FIJO.includes(k)&&v>0)items.push([k,v]);
-  items.sort((a,b)=>b[1]-a[1]);/* con nombre: todo lo que pasa de $50.000 (máx. 8 colores; si hay menos de 3, las 3 más grandes) */
-  let nN=Math.min(8,items.filter(x=>x[1]>=50000).length);if(nN<3)nN=Math.min(3,items.length);if(items.length===nN+1)nN=Math.min(8,items.length);
+  items.sort((a,b)=>b[1]-a[1]);/* con nombre: todo lo que pasa de $50.000 (si hay menos de 3, las 3 más grandes); de la 9.ª en adelante se repite el color con rayas */
+  let nN=Math.min(16,items.filter(x=>x[1]>=50000).length);if(nN<3)nN=Math.min(3,items.length);if(items.length===nN+1)nN=items.length;
   const top=items.slice(0,nN),oth=items.slice(nN),rest=oth.reduce((s,x)=>s+x[1],0);if(rest>0)top.push(['Otros',rest]);
   const tot=top.reduce((s,x)=>s+x[1],0);
   $('d-sub').textContent=tot?`Tu parte de lo gastado en ${nm}: ${clp(tot)}.`+(c.reemb?` Lo que te devolvieron tus amigos (${clp(c.reemb)}) no está descontado por categoría.`:''):`Sin gastos en ${nm}.`;
   drawDonut(top,tot);
   const pcD=v=>{const x=v/tot*100;return x<1&&x>0?"<1%":Math.round(x)+"%"};
-  $('d-list').innerHTML=top.map(([k,v],i)=>`<i style="background:${k==='Otros'?'var(--s0)':SER[i]}"></i><span>${esc(k)}</span><span class="n">${kclp(v)}</span><span class="p">${pcD(v)}</span>`).join('')
+  $('d-list').innerHTML=top.map(([k,v],i)=>`<i style="background:${k==='Otros'?'var(--s0)':DSW(i)}"></i><span>${esc(k)}</span><span class="n">${kclp(v)}</span><span class="p">${pcD(v)}</span>`).join('')
     +(oth.length?`<details class="dlo" data-x="dist"${OPENX.has('dist')?' open':''}><summary>Ver qué hay en Otros (${oth.length})</summary>${oth.map(([k,v])=>`<div><span>${esc(k)}</span><span class="n">${kclp(v)}</span><span class="p">${pcD(v)}</span></div>`).join('')}</details>`:'');
   budget(rs,c,days,d,cur);
   const cob=CFG.cobertura||{},notas=CFG.notas||[];
@@ -447,11 +447,12 @@ function drawFlujo(fl,dim){const s=$('ch-flujo'),W=s.clientWidth,H=s.clientHeigh
   if(fl.length){const x=fl[fl.length-1];o+=`<circle cx="${L+(fl.length-1)*bw+bw/2}" cy="${y(x.ac)}" r="4.5" fill="var(--ink)" stroke="var(--card)" stroke-width="2" pointer-events="none"/>`}
   [0,Math.floor((dim-1)/2),dim-1].forEach(i=>{const f=DAYS[i];if(f)o+=`<text x="${L+i*bw+bw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mute)">${+f.slice(8)} ${MA[+f.slice(5,7)-1]}</text>`});
   s.innerHTML=o}
+const DSW=i=>i<8?SER[i]:`repeating-linear-gradient(45deg,${SER[i%8]} 0 3px,var(--card) 3px 4.5px)`;
 function drawDonut(top,tot){const s=$('ch-donut');if(!tot){s.innerHTML=`<circle cx="100" cy="100" r="70" fill="none" stroke="var(--track)" stroke-width="30"/>`;return}
-  let a=-Math.PI/2,o='';const R=90,r=56,P=(ang,rad)=>[100+rad*Math.cos(ang),100+rad*Math.sin(ang)];
+  let a=-Math.PI/2,o='<defs>'+top.map(([k],i)=>i>=8&&k!=='Otros'?`<pattern id="dpt${i}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${SER[i%8]}"/><rect width="2.2" height="6" fill="var(--card)" opacity=".85"/></pattern>`:'').join('')+'</defs>';const R=90,r=56,P=(ang,rad)=>[100+rad*Math.cos(ang),100+rad*Math.sin(ang)];
   top.forEach(([k,v],i)=>{const b=a+v/tot*Math.PI*2,lg=b-a>Math.PI?1:0,[x1,y1]=P(a,R),[x2,y2]=P(b,R),[x3,y3]=P(b,r),[x4,y4]=P(a,r);
     const path=top.length===1?`M100,10 A90,90 0 1 1 99.99,10 L99.99,44 A56,56 0 1 0 100,44Z`:`M${x1},${y1} A${R},${R} 0 ${lg} 1 ${x2},${y2} L${x3},${y3} A${r},${r} 0 ${lg} 0 ${x4},${y4}Z`;
-    o+=`<path d="${path}" fill="${k==='Otros'?'var(--s0)':SER[i]}" stroke="var(--card)" stroke-width="2"><title>${esc(k)}: ${clp(v)} (${Math.round(v/tot*100)}%)</title></path>`;a=b});
+    o+=`<path d="${path}" fill="${k==='Otros'?'var(--s0)':(i<8?SER[i]:`url(#dpt${i})`)}" stroke="var(--card)" stroke-width="2"><title>${esc(k)}: ${clp(v)} (${Math.round(v/tot*100)}%)</title></path>`;a=b});
   o+=`<text x="100" y="96" text-anchor="middle" font-size="11" fill="var(--mute)">Total</text><text x="100" y="114" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${kclp(tot)}</text>`;
   s.innerHTML=o}
 /* presupuesto */
