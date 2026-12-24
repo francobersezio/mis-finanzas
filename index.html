@@ -742,8 +742,8 @@ function mfOp(op,path,data){OPS.push({id:'o'+Date.now().toString(36)+Math.random
 db={doc:p=>({set:async d=>mfOp('set',p,d),update:async d=>mfOp('update',p,d),delete:async()=>mfOp('delete',p)})};
 const mfb=document.createElement('div');mfb.id='mfbar';mfb.hidden=true;document.body.appendChild(mfb);
 function mfBar(){mfGhBtn();const ns=OPS.filter(o=>!o.sent).length,s=OPS.length-ns,gh=mfTok();if(!OPS.length){mfb.hidden=true;return}mfb.hidden=false;
-  if(gh){mfb.innerHTML=ns?(MFUP?`<span><b>Guardando ${ns===1?'1 cambio':ns+' cambios'}…</b></span>`:`<span><b>${ns===1?'1 cambio':ns+' cambios'} sin guardar.</b> ${MFERR||'Se guardan solos en unos segundos.'}</span><button id="mfretry">Guardar</button><button id="mfsend" class="sec">Correo</button>`)
-    :`<span>✓ ${s===1?'1 cambio guardado':s+' cambios guardados'}. Se cargan en la próxima revisión (7:00 o 19:00).</span>`;
+  if(gh){if(!ns||!MFERR||MFUP){mfb.hidden=true;return}
+    mfb.innerHTML=`<span><b>${ns===1?'1 cambio':ns+' cambios'} sin guardar.</b> ${MFERR}</span><button id="mfretry">Guardar</button><button id="mfsend" class="sec">Correo</button>`;
     const r=$('mfretry');if(r)r.onclick=()=>mfPush(true);const m=$('mfsend');if(m)m.onclick=mfSend;return}
   mfb.innerHTML=ns?`<span><b>${ns===1?'1 cambio':ns+' cambios'} por enviar.</b> Se mandan por correo y se cargan en la próxima revisión.</span><button id="mfsend">Enviar</button>`
     :`<span>${s===1?'1 cambio enviado':s+' cambios enviados'}. Se cargan en la próxima revisión.</span><button id="mfsend" class="sec">Reenviar</button>`;
