@@ -215,7 +215,7 @@ h3.cath{display:flex;justify-content:space-between;font-size:13px;color:var(--in
   <details style="margin-top:20px"><summary>¿Cómo se calcula?</summary>
     <ul style="margin-top:0">
       <li><b>Ingresos</b>: tu sueldo y otros ingresos tuyos. No incluye la plata que te pasan otros.</li>
-      <li><b>Tus cosas</b>: comida, salidas, transporte, compras, regalos y todo lo del día a día, menos lo que te devolvieron tus amigos. Tu límite es $350 mil al mes.</li>
+      <li><b>Tus cosas</b>: comida, salidas, transporte, compras, regalos y todo lo del día a día, menos lo que te devolvieron tus amigos. Tu límite de cada mes lo ves en el Panel.</li>
       <li><b>Cuentas fijas</b>: arriendo, gastos comunes, cuentas, créditos PAC y CAE, refinanciamiento e intereses. Solo cuenta tu parte: se descuenta lo que ponen otras personas.</li>
       <li><b>Período del 25 al 24</b>: como tu sueldo llega a fines de mes, cada mes va del 25 del mes anterior al 24. Si algún movimiento cae en el período equivocado, cámbialo en Movimientos con "Cuenta para". Arriba puedes cambiar a "Mes calendario" para ver del 1 al 31.</li>
       <li><b>Patrimonio neto</b>: lo que tienes en tus cuentas menos lo que debes en tarjetas y línea de crédito. No incluye tus créditos (esos están en la pestaña Deudas) ni plata que no es tuya.</li>
@@ -350,7 +350,9 @@ const mOf=r=>modo==='pres'?pmOf(r):r.f.slice(0,7);
 const inMes=(r,m)=>mOf(r)===m;
 const curM=()=>modo==='pres'?periodOf(ymd(new Date())):ymd(new Date()).slice(0,7);
 function months(){const s=new Set(M.map(mOf));s.add(curM());return[...s].sort()}
-const tope=()=>CFG.objetivo||350000;
+/* límites por período: cfg/main.limites = {"AAAA-MM":{total, cat:{...}}}; un mes sin límite propio usa el último anterior; antes del primero, objetivo (350 mil) */
+const limOf=(m=mes)=>{const L=CFG.limites||{},k=Object.keys(L).filter(x=>x<=m).sort().pop();return k?L[k]:null};
+const tope=(m=mes)=>{const l=limOf(m);return (l&&l.total)||CFG.objetivo||350000};
 function periodDays(m){const[y,mo]=m.split('-').map(Number);let a,b;
   if(modo==='pres'){const[py,pm]=prevM(m).split('-').map(Number);a=new Date(py,pm-1,25);b=new Date(y,mo-1,24)}else{a=new Date(y,mo-1,1);b=new Date(y,mo,0)}
   const out=[];for(let x=new Date(a);x<=b;x=new Date(x.getFullYear(),x.getMonth(),x.getDate()+1))out.push(ymd(x));return out}
@@ -467,18 +469,19 @@ function drawDonut(top,tot){const s=$('ch-donut');if(!tot){s.innerHTML=`<circle 
   s.innerHTML=o}
 /* presupuesto */
 const BUD0={'Restaurantes y delivery':80000,'Supermercado':70000,'Bencina y auto':100000,'Transporte':30000,'Otros':70000};
-const budOf=()=>{const b=CFG.presupuestos||BUD0;return Object.entries(b).filter(([,v])=>v>0)};
+const budSrc=(m=mes)=>{const l=limOf(m);return (l&&l.cat)||CFG.presupuestos||BUD0};
+const budOf=(m=mes)=>Object.entries(budSrc(m)).filter(([,v])=>v>0).sort((a,b)=>(a[0]==='Otros')-(b[0]==='Otros')||b[1]-a[1]);
 function budget(rs,c,days,d,cur){const T=tope(),B=budOf(),named=B.map(([k])=>k).filter(k=>k!=='Otros');
   const real=k=>k==='Otros'?Object.entries(c.g).filter(([n])=>!FIJO.includes(n)&&!named.includes(n)).reduce((s,[,v])=>s+v,0):(c.g[k]||0);
   const frac=cur?d/days.length:1;
   $('bud-sub').textContent=cur?`La raya marca cuánto del mes ya pasó (${Math.round(frac*100)}%).`:'Lo gastado en el período contra lo presupuestado.';
   const row=(n,v,p)=>`<div class="r"><div class="t"><b>${esc(n)}</b><span><span class="${v>p?'neg':''}">${clp(v)}</span> / ${clp(p)}</span></div><div class="bar"><i class="${v>p?'over':''}" style="width:${Math.min(100,v/p*100)}%"></i>${cur?`<u style="left:${frac*100}%"></u>`:''}</div>${v>p?`<div class="sub neg" style="margin-top:3px">Te pasaste ${clp(v-p)}</div>`:''}</div>`;
-  if(BUDED){$('bud').innerHTML=`<form id="bf"><div class="bform">${[...DIA.filter(k=>k!=='Sin identificar'),'Otros'].map(k=>`<label for="b_${esc(k)}">${esc(k==='Otros'?'Otros (todo lo demás)':k)}</label><input id="b_${esc(k)}" data-k="${esc(k)}" type="number" min="0" step="1000" value="${(CFG.presupuestos||BUD0)[k]||''}" placeholder="sin presupuesto">`).join('')}</div>
-     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri">Guardar</button><button type="button" class="btn" id="bcan">Cancelar</button></div><div class="sub" style="margin-top:6px">Deja vacío lo que no quieras seguir. Tu límite total sigue siendo ${clp(T)}.</div></form>`;return}
+  if(BUDED){$('bud').innerHTML=`<form id="bf"><div class="bform">${[...DIA.filter(k=>k!=='Sin identificar'),'Otros'].map(k=>`<label for="b_${esc(k)}">${esc(k==='Otros'?'Otros (todo lo demás)':k)}</label><input id="b_${esc(k)}" data-k="${esc(k)}" type="number" min="0" step="1000" value="${budSrc()[k]||''}" placeholder="sin presupuesto">`).join('')}<label for="b__tot"><b>Límite total de tus cosas</b></label><input id="b__tot" type="number" min="0" step="1000" value="${T}"></div>
+     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri">Guardar</button><button type="button" class="btn" id="bcan">Cancelar</button></div><div class="sub" style="margin-top:6px">Deja vacío lo que no quieras seguir. Se guarda para ${MES[+mes.slice(5)-1]} y los meses siguientes, hasta que lo cambies.</div></form>`;return}
   const inO=Object.entries(c.g).filter(([n,v])=>v>0&&!FIJO.includes(n)&&!named.includes(n)).sort((a,b)=>b[1]-a[1]),oT=inO.reduce((s,x)=>s+x[1],0);
   const exp=(id,list,t)=>list.length?`<details class="bx" data-x="${id}"${OPENX.has(id)?' open':''}><summary>${t}</summary>${list.map(([n,v])=>`<div class="bxr"><span>${esc(n)}</span><span class="n">${clp(v)}</span><div class="bt"><i style="width:${Math.max(1,v/list[0][1]*100)}%"></i></div></div>`).join('')}</details>`:'';
   const allC=Object.entries(c.g).filter(([n,v])=>v>0&&!FIJO.includes(n)).sort((a,b)=>b[1]-a[1]);
-  $('bud').innerHTML=row('Tus cosas (total)',c.diaN,T)+exp('bud-all',allC,`Ver todas las categorías (${allC.length})`)+B.map(([k,p])=>row(k==='Otros'?'Otros gastos':k,real(k),p)+(k==='Otros'?exp('bud-otros',inO,`Ver qué incluye (${inO.length})`):'')).join('')+(CFG.presupuestos?'':`<div class="sub">Es una propuesta repartiendo tus ${kclp(T)}. Toca "Editar" para ajustarla.</div>`)}
+  $('bud').innerHTML=row('Tus cosas (total)',c.diaN,T)+exp('bud-all',allC,`Ver todas las categorías (${allC.length})`)+B.map(([k,p])=>row(k==='Otros'?'Otros gastos':k,real(k),p)+(k==='Otros'?exp('bud-otros',inO,`Ver qué incluye (${inO.length})`):'')).join('')+((limOf()&&limOf().cat)||CFG.presupuestos?'':`<div class="sub">Es una propuesta repartiendo tus ${kclp(T)}. Toca "Editar" para ajustarla.</div>`)}
 /* últimos */
 const opts=(list,sel)=>list.map(o=>`<option${o===sel?' selected':''}>${esc(o)}</option>`).join('');
 const selT=r=>`<select class="et" aria-label="Tipo">${TIPOS.map(([v,l])=>`<option value="${v}"${v===r.t?' selected':''}>${l}</option>`).join('')}</select>`;
@@ -735,7 +738,8 @@ $('bud-ed').addEventListener('click',()=>{BUDED=!BUDED;render()});
 $('bud').addEventListener('click',e=>{if(e.target.id==='bcan'){BUDED=false;render()}});
 $('bud').addEventListener('submit',async e=>{e.preventDefault();const p={};e.target.querySelectorAll('input[data-k]').forEach(i=>p[i.dataset.k]=i.value?Math.round(+i.value):0);
   if(!db){flash('Sin conexión');return}
-  try{await db.doc('cfg/main').update({presupuestos:p});CFG={...CFG,presupuestos:p};BUDED=false;render();flash('Presupuesto guardado')}catch(err){flash('No se pudo guardar')}});
+  const tv=+(e.target.querySelector('#b__tot')||{}).value||tope();const L={...(CFG.limites||{})};L[mes]={total:Math.round(tv),cat:p};
+  try{await db.doc('cfg/main').update({limites:L});CFG={...CFG,limites:L};BUDED=false;render();flash('Límites guardados')}catch(err){flash('No se pudo guardar')}});
 const tip=$('tip');
 function showTip(e){const g=e.target.closest&&e.target.closest('[data-tip]');if(!g){tip.style.display='none';return}
   const [a,b,...r]=g.dataset.tip.split('|');tip.innerHTML=`${esc(a)}<br><b>${esc(b)}</b>${r.map(x=>'<br>'+esc(x)).join('')}`;tip.style.display='block';
