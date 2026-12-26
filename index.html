@@ -839,7 +839,11 @@ async function mfLoad(){const ks=mfKeyStr();
   try{BASE=await mfOpen(j,ks)}catch(e){$('upd').textContent='Tu link no abre estos datos';return}
   const done=new Set(BASE.aplicados||[]),n=OPS.length;OPS=OPS.filter(o=>!done.has(o.id));if(OPS.length!==n)saveOps();
   mfApply();mfPush(false)}
-mfLoad();document.addEventListener('visibilitychange',()=>{if(!document.hidden)mfLoad()});
+/* si hay una versión más nueva de la página, cargarla (GitHub y el celular guardan la anterior hasta 10 min) */
+const MFBUILD='c7b059f271';
+async function mfFresh(){try{const t=await (await fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const MFBUILD='([0-9a-f]{10})'/);
+  if(m&&m[1]!==MFBUILD&&sessionStorage.getItem('mf_b')!==m[1]){sessionStorage.setItem('mf_b',m[1]);location.replace(location.pathname+'?v='+m[1]+location.hash)}}catch(e){}}
+mfLoad();mfFresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden){mfLoad();mfFresh()}});
 
 }
 </script>
